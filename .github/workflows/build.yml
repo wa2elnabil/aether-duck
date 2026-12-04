@@ -1,0 +1,177 @@
+name: Build and publish Android debug APKs
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: android-debug-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Keep tests independent from packaging. A test failure must not prevent a
+  # developer from getting a debug APK to install and investigate.
+  unit-tests:
+    name: JVM unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch checksum-pinned native dependencies
+        run: bash scripts/fetch-native-libs.sh
+
+      - name: Run JVM unit tests
+        run: bash ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Upload unit-test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-proxy-unit-test-reports
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  build-apks:
+    name: Build and publish APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+
+      - name: Fetch checksum-pinned native dependencies
+        run: bash scripts/fetch-native-libs.sh
+
+      - name: Build all debug APK variants
+        run: bash ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Verify all five expected APKs
+        id: verify_apks
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_DIR="app/build/outputs/apk/debug"
+          test -d "$APK_DIR"
+          expected=(
+            app-arm64-v8a-debug.apk
+            app-armeabi-v7a-debug.apk
+            app-x86_64-debug.apk
+            app-x86-debug.apk
+            app-universal-debug.apk
+          )
+          for name in "${expected[@]}"; do
+            file="$APK_DIR/$name"
+            if [[ ! -s "$file" ]]; then
+              echo "Missing or empty expected APK: $file" >&2
+              echo "Actual APK files:" >&2
+              find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -printf '%f\n' | sort >&2 || true
+              exit 1
+            fi
+          done
+          actual_count="$(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' | wc -l | tr -d ' ')"
+          if [[ "$actual_count" != "5" ]]; then
+            echo "Expected exactly 5 APKs, found $actual_count" >&2
+            exit 1
+          fi
+          {
+            echo "## APK build succeeded"
+            echo
+            echo "The following five APKs were generated and checked:"
+            for name in "${expected[@]}"; do
+              file="$APK_DIR/$name"
+              printf -- '- **%s** — %s\n' "$name" "$(du -h "$file" | cut -f1)"
+            done
+            echo
+            echo "For a OnePlus 13, use **app-arm64-v8a-debug.apk**. The universal APK is larger."
+          } >> "$GITHUB_STEP_SUMMARY"
+          (cd "$APK_DIR" && sha256sum "${expected[@]}" > SHA256SUMS.txt)
+
+      # Upload the five APK files and checksums as a workflow artifact.
+      # GitHub downloads workflow artifacts as one ZIP; the ZIP contains the
+      # five separate APK files, which can be extracted after downloading.
+      - name: Upload all APK variants as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-proxy-debug-apks-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+            app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+            app/build/outputs/apk/debug/app-x86_64-debug.apk
+            app/build/outputs/apk/debug/app-x86-debug.apk
+            app/build/outputs/apk/debug/app-universal-debug.apk
+            app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish individual APK downloads to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="debug-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          APK_DIR="app/build/outputs/apk/debug"
+          gh release create "$TAG" \
+            "$APK_DIR/app-arm64-v8a-debug.apk" \
+            "$APK_DIR/app-armeabi-v7a-debug.apk" \
+            "$APK_DIR/app-x86_64-debug.apk" \
+            "$APK_DIR/app-x86-debug.apk" \
+            "$APK_DIR/app-universal-debug.apk" \
+            "$APK_DIR/SHA256SUMS.txt" \
+            --title "Aether Proxy Debug Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug build from commit ${GITHUB_SHA}. Each APK is an individual downloadable asset. For a OnePlus 13, download app-arm64-v8a-debug.apk. The universal APK includes all supported ABIs and is much larger." \
+            --prerelease
+          RELEASE_URL="$(gh release view "$TAG" --json url --jq .url)"
+          {
+            echo
+            echo "## Individual APK downloads"
+            echo
+            echo "[Open this build's GitHub Release assets]($RELEASE_URL)"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"

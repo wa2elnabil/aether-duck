@@ -1,0 +1,73 @@
+Aether Proxy
+Copyright 2026 Aether Proxy contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+It includes or depends on the following third-party components. Their licenses
+apply to those components; the Apache-2.0 license of Aether Proxy does not
+override them.
+
+================================================================================
+libXray
+================================================================================
+Upstream: https://github.com/XTLS/libXray
+Version:  v26.11.9
+License:  MIT
+Notes:    Gomobile wrapper around Xray-core.
+
+================================================================================
+Xray-core
+================================================================================
+Upstream: https://github.com/XTLS/Xray-core
+Version:  v1.260327.1-0.20261109052709-676eaf66f8f0 (bundled by libXray v26.11.9)
+License:  Mozilla Public License 2.0 (MPL-2.0)
+Notes:    Distributed in the release APK as part of libXray's libgojni.so.
+          Source is available from the upstream repository above. The
+          repository does not vendor the AAR; scripts/fetch-native-libs.sh
+          downloads or rebuilds it.
+
+================================================================================
+hev-socks5-tunnel
+================================================================================
+Upstream: https://github.com/heiher/hev-socks5-tunnel
+Version:  2.20.0
+License:  MIT
+Notes:    Includes hev-task-system, lwip and yaml; see upstream for notices.
+          The repository does not vendor the .so files; scripts/fetch-native-libs.sh
+          downloads or rebuilds them.
+
+================================================================================
+MMKV
+================================================================================
+Upstream: https://github.com/Tencent/MMKV
+Version:  1.3.17
+License:  BSD 3-Clause
+
+================================================================================
+OkHttp / Okio
+================================================================================
+Upstream: https://square.github.io/okhttp/
+License:  Apache License 2.0
+
+================================================================================
+AndroidX / Jetpack Compose / Material Components
+================================================================================
+Upstream: https://developer.android.com/jetpack
+License:  Apache License 2.0
+
+================================================================================
+Kotlin, kotlinx.coroutines, kotlinx.serialization
+================================================================================
+Upstream: https://kotlinlang.org/
+License:  Apache License 2.0
+
+================================================================================
+Components explicitly NOT used
+================================================================================
+libHysteria2: not bundled. Hysteria2 is implemented by Xray-core's native
+              `hysteria` outbound through libXray.
+sing-box:     not bundled. It is GPL-3.0 and is not a dependency of this app.
+
+No GPL-licensed component is included in this project or its release APK.
+
+IP geolocation data: DB-IP Lite country database by DB-IP.com, licensed CC BY 4.0
+(https://db-ip.com), bundled as app/src/main/assets/geoip-v4.bin. Rebuild with scripts/build-geoip.py.

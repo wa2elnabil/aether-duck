@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Aether Proxy</string>
+    <string name="notification_channel_name">VPN connection</string>
+    <string name="notification_channel_description">Shows the active proxy connection and traffic controls.</string>
+    <string name="notification_title_connected">Aether Proxy connected</string>
+    <string name="notification_title_connecting">Connecting…</string>
+    <string name="notification_action_disconnect">Disconnect</string>
+    <string name="vpn_session_name">Aether Proxy</string>
+</resources>

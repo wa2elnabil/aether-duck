@@ -1,0 +1,54 @@
+# Android / Gradle build outputs
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+
+# Local machine configuration
+local.properties
+sdk.dir
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+
+# Signing material and secrets
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+.env
+.env.*
+auth.properties
+
+# Native dependencies fetched or built locally.
+# Run scripts/fetch-native-libs.sh to populate these paths.
+app/libs/*.aar
+app/src/main/jniLibs/**/*.so
+
+# Generated release artifacts (attach APKs to GitHub Releases instead)
+dist/
+export/
+*.log
+*.hprof
+
+# Private signing material must never be committed
+signing/
+*.jks
+*.keystore
+*.p12
